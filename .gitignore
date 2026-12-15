@@ -1,0 +1,8 @@
+node_modules/
+dist/
+docs-source/
+public/docs/
+tsconfig.tsbuildinfo
+.DS_Store
+*.local
+Thumbs.db
