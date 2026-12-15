@@ -33,7 +33,7 @@ interface DocumentReaderProps {
   onNotify: (msg: string) => void;
 }
 
-const ZOOM_STEPS = [0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.8];
+const ZOOM_STEPS = [0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.8, 2.2];
 
 export function DocumentReader({
   domain,

@@ -128,6 +128,7 @@ export function PdfDocumentCanvas({
 }: PdfDocumentCanvasProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const renderedDocRef = useRef<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [progress, setProgress] = useState<VaultLoadProgress>({
@@ -139,6 +140,60 @@ export function PdfDocumentCanvas({
   const [slowHint, setSlowHint] = useState(false);
   const [nativeBlobUrl, setNativeBlobUrl] = useState<string | null>(null);
   const [nativeError, setNativeError] = useState<string | null>(null);
+  const [stageWidth, setStageWidth] = useState<number>(0);
+  const [dpr, setDpr] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+  );
+
+  // Track stage container width (window resize + sidebar collapse/expand)
+  useEffect(() => {
+    if (nativeFallback) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+
+    const measureInnerWidth = () => {
+      const styles = window.getComputedStyle(wrap);
+      const padX =
+        (Number.parseFloat(styles.paddingLeft) || 0) +
+        (Number.parseFloat(styles.paddingRight) || 0);
+      return Math.max(300, Math.floor(wrap.clientWidth - padX - 4));
+    };
+
+    const initialW = measureInnerWidth();
+    setStageWidth((prev) => (Math.abs(initialW - prev) >= 4 ? initialW : prev));
+
+    let debounceTimer: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        const nextW = measureInnerWidth();
+        setStageWidth((prev) => (Math.abs(nextW - prev) >= 4 ? nextW : prev));
+      }, 90);
+    });
+    observer.observe(wrap);
+
+    return () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      observer.disconnect();
+    };
+  }, [nativeFallback]);
+
+  // Track display DPR changes (browser zoom or moving window across monitors)
+  useEffect(() => {
+    const syncDpr = () => {
+      const next = window.devicePixelRatio || 1;
+      setDpr((prev) => (Math.abs(next - prev) > 0.01 ? next : prev));
+    };
+
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    mq.addEventListener('change', syncDpr);
+    window.addEventListener('resize', syncDpr);
+
+    return () => {
+      mq.removeEventListener('change', syncDpr);
+      window.removeEventListener('resize', syncDpr);
+    };
+  }, [dpr]);
 
   // Decrypt to an ephemeral local Blob URL only when native browser preview is toggled on
   useEffect(() => {
@@ -179,9 +234,18 @@ export function PdfDocumentCanvas({
 
     let cancelled = false;
     let activeRenderTask: { cancel: () => void; promise: Promise<void> } | null = null;
+    let scratchCanvas: HTMLCanvasElement | null = null;
     let unsubProgress: (() => void) | null = null;
+    let overlayTimer: number | null = null;
 
-    setStatus('loading');
+    const isSameRenderedDoc = renderedDocRef.current === pdfUrl && docCache.has(pdfUrl);
+    if (!isSameRenderedDoc) {
+      setStatus('loading');
+    } else {
+      overlayTimer = window.setTimeout(() => {
+        if (!cancelled) setStatus('loading');
+      }, 360);
+    }
     setErrorMsg('');
     setSlowHint(false);
 
@@ -214,26 +278,76 @@ export function PdfDocumentCanvas({
         if (!canvas || !wrap) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
-        const containerW = Math.max(300, Math.min(wrap.clientWidth - 32, 920));
-        const fitScale = (containerW / baseViewport.width) * zoom;
-        const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
-        const maxSide = 4800;
-        const estW = baseViewport.width * fitScale * rawDpr;
-        const estH = baseViewport.height * fitScale * rawDpr;
-        const capFactor = Math.min(1, maxSide / Math.max(estW, estH, 1));
-        const viewport = page.getViewport({ scale: fitScale * rawDpr * capFactor });
+        const styles = window.getComputedStyle(wrap);
+        const padX =
+          (Number.parseFloat(styles.paddingLeft) || 0) +
+          (Number.parseFloat(styles.paddingRight) || 0);
+        const availableW =
+          stageWidth > 0 ? stageWidth : Math.max(300, Math.floor(wrap.clientWidth - padX - 4));
+        const baseDisplayW = Math.min(availableW, 1080);
+        const fitScale = (baseDisplayW / baseViewport.width) * zoom;
+        const viewport = page.getViewport({ scale: fitScale });
 
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(baseViewport.width * fitScale)}px`;
-        canvas.style.height = `${Math.floor(baseViewport.height * fitScale)}px`;
+        // Snap CSS dimensions to exact physical device-pixel boundaries (eliminates 125%/150% fractional blur)
+        const safeDpr = Math.max(1, dpr);
+        const cssW = Math.round(viewport.width * safeDpr) / safeDpr;
+        const cssH = Math.round(viewport.height * safeDpr) / safeDpr;
 
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+        // Crisp adaptive supersampling:
+        // 1x desktop -> 3x integer supersampling; Windows 1.25x/1.5x -> 2x physical; Retina 2x+ -> up to 3.5x
+        const desiredScale =
+          safeDpr <= 1.05
+            ? 3
+            : safeDpr < 2
+              ? safeDpr * 2
+              : Math.min(safeDpr * 1.5, 3.5);
 
-        const task = page.render({ canvasContext: ctx, viewport, canvas });
+        const maxSide = 5400;
+        const maxPixels = 16_777_216;
+        const sideCap = maxSide / Math.max(cssW, cssH, 1);
+        const areaCap = Math.sqrt(maxPixels / Math.max(cssW * cssH, 1));
+        const outputScale = Math.max(1, Math.min(desiredScale, sideCap, areaCap));
+
+        const backingW = Math.max(1, Math.round(cssW * outputScale));
+        const backingH = Math.max(1, Math.round(cssH * outputScale));
+        const transform = [
+          backingW / viewport.width,
+          0,
+          0,
+          backingH / viewport.height,
+          0,
+          0,
+        ];
+
+        // Render offscreen then atomically swap to avoid blank flashes on zoom/resize/page turns
+        const scratch = document.createElement('canvas');
+        scratch.width = backingW;
+        scratch.height = backingH;
+        scratchCanvas = scratch;
+        const scratchCtx = scratch.getContext('2d', { alpha: false });
+        if (!scratchCtx) return;
+
+        const task = page.render({
+          canvas: scratch,
+          canvasContext: scratchCtx,
+          viewport,
+          transform,
+          background: 'rgb(255, 255, 255)',
+        });
         activeRenderTask = task;
         await task.promise;
+        if (cancelled) return;
+
+        canvas.width = backingW;
+        canvas.height = backingH;
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) return;
+        ctx.drawImage(scratch, 0, 0);
+
+        renderedDocRef.current = pdfUrl;
         if (!cancelled) {
           setStatus('ready');
         }
@@ -244,13 +358,20 @@ export function PdfDocumentCanvas({
         setErrorMsg(msg);
         setStatus('error');
       } finally {
+        if (overlayTimer !== null) window.clearTimeout(overlayTimer);
         window.clearTimeout(slowTimer);
         if (unsubProgress) unsubProgress();
+        if (scratchCanvas) {
+          scratchCanvas.width = 0;
+          scratchCanvas.height = 0;
+          scratchCanvas = null;
+        }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (overlayTimer !== null) window.clearTimeout(overlayTimer);
       window.clearTimeout(slowTimer);
       if (unsubProgress) unsubProgress();
       if (activeRenderTask) {
@@ -260,8 +381,13 @@ export function PdfDocumentCanvas({
           // Ignore cancel error
         }
       }
+      if (scratchCanvas) {
+        scratchCanvas.width = 0;
+        scratchCanvas.height = 0;
+        scratchCanvas = null;
+      }
     };
-  }, [pdfUrl, pageNum, zoom, reloadNonce, nativeFallback, onLoadedPageCount]);
+  }, [pdfUrl, pageNum, zoom, stageWidth, dpr, reloadNonce, nativeFallback, onLoadedPageCount]);
 
   const handleRetry = () => {
     docCache.delete(pdfUrl);
@@ -409,11 +535,13 @@ export function PdfDocumentCanvas({
           </div>
         </div>
       )}
-      <canvas
-        ref={canvasRef}
-        aria-label={`${docTitle} 第 ${pageNum} 页`}
-        className={status === 'ready' ? 'pdf-canvas' : 'pdf-canvas pdf-canvas--loading'}
-      />
+      <div className="pdf-page-frame">
+        <canvas
+          ref={canvasRef}
+          aria-label={`${docTitle} 第 ${pageNum} 页`}
+          className={status === 'ready' ? 'pdf-canvas' : 'pdf-canvas pdf-canvas--loading'}
+        />
+      </div>
     </div>
   );
 }
