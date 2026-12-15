@@ -126,6 +126,7 @@
 
   /* Layout */
   --container: 1320px;
+  --container-wide: 1620px;
   --gutter: clamp(16px, 2.5vw, 28px);
   --topbar-height: 58px;
   --z-base: 1;

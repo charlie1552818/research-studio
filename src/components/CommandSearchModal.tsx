@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, FileText, FolderGit2, Search, X } from 'lucide-react';
+import { BookMarked, BookOpen, FileText, FolderGit2, Search, X } from 'lucide-react';
 import { getDefaultSearchHits, searchResearchCatalog } from '../data/registry';
 import type { SearchHit } from '../data/registry';
 
@@ -108,6 +108,8 @@ export function CommandSearchModal({ open, onClose, onSelectHit }: CommandSearch
                     <span className="search-item__icon" aria-hidden="true">
                       {hit.kind === 'archive' ? (
                         <FolderGit2 size={15} />
+                      ) : hit.kind === 'workshop' ? (
+                        <BookMarked size={15} />
                       ) : hit.kind === 'section' ? (
                         <BookOpen size={15} />
                       ) : (

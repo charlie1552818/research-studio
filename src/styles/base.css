@@ -109,6 +109,10 @@ td.num {
   padding-inline: var(--gutter);
 }
 
+.container--wide {
+  max-width: var(--container-wide);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

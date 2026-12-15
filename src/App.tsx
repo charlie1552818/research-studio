@@ -409,7 +409,13 @@ export default function App() {
 
       {/* Main Content Stage */}
       <main className="main-stage">
-        <div className="container">
+        <div
+          className={
+            activeView === 'reader' && Boolean(activeDoc.workshopGuide)
+              ? 'container container--wide'
+              : 'container'
+          }
+        >
           {activeView === 'overview' && (
             <OverviewLedger
               key={domain.id}

@@ -1,4 +1,5 @@
 import type { ResearchDomain } from '../../types/research';
+import { scienceEvalReportWorkshop } from '../workshops/science-eval-report-workshop';
 
 const ARCHIVE_REPO_URL = 'https://github.com/charlie1552818/research-eval-archive';
 
@@ -209,6 +210,7 @@ export const scienceEvalDomain: ResearchDomain = {
         { level: 1, title: '四、结论与建议', page: 34 },
         { level: 1, title: '附录：57 项专业术语与统计方法原始定义式及文献高亮佐证', page: 42 },
       ],
+      workshopGuide: scienceEvalReportWorkshop,
     },
     {
       id: 'science-eval-p1-formal',

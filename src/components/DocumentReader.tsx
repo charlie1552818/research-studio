@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BookMarked,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -20,6 +21,7 @@ import type { PageNote, ResearchDocument, ResearchDomain } from '../types/resear
 import { buildArchiveBlobUrl } from '../utils/storage';
 import { downloadDecryptedPdf, openDecryptedPdfInNewTab } from '../utils/cryptoVault';
 import { PdfDocumentCanvas } from './PdfDocumentCanvas';
+import { WorkshopCompanionPanel } from './WorkshopCompanionPanel';
 
 interface DocumentReaderProps {
   domain: ResearchDomain;
@@ -50,7 +52,8 @@ export function DocumentReader({
   const [pageInput, setPageInput] = useState<string>(String(page));
   const [zoom, setZoom] = useState<number>(1.0);
   const [nativeFallback, setNativeFallback] = useState<boolean>(false);
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !activeDoc.workshopGuide);
+  const [workshopOpen, setWorkshopOpen] = useState<boolean>(() => Boolean(activeDoc.workshopGuide));
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [railTab, setRailTab] = useState<'docs' | 'toc'>('docs');
@@ -58,7 +61,10 @@ export function DocumentReader({
 
   useEffect(() => {
     setLoadedPages(activeDoc.pages);
-  }, [activeDoc.id, activeDoc.pages]);
+    const hasGuide = Boolean(activeDoc.workshopGuide);
+    setWorkshopOpen(hasGuide);
+    setSidebarOpen(!hasGuide);
+  }, [activeDoc.id, activeDoc.pages, activeDoc.workshopGuide]);
 
   useEffect(() => {
     setPageInput(String(page));
@@ -99,11 +105,14 @@ export function DocumentReader({
       } else if (e.key === '0') {
         e.preventDefault();
         setZoom(1.0);
+      } else if ((e.key === 'w' || e.key === 'W') && activeDoc.workshopGuide) {
+        e.preventDefault();
+        setWorkshopOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [goPrev, goNext]);
+  }, [goPrev, goNext, activeDoc.workshopGuide]);
 
   const groupedDocs = useMemo(() => {
     const groups: Array<{ id: string; label: string; docs: ResearchDocument[] }> = [
@@ -406,6 +415,17 @@ export function DocumentReader({
               )}
               <span>{nativeFallback ? '原生视图' : '原生预览'}</span>
             </button>
+            {activeDoc.workshopGuide && (
+              <button
+                type="button"
+                className={workshopOpen ? 'btn btn--primary btn--sm' : 'btn btn--secondary btn--sm'}
+                onClick={() => setWorkshopOpen((v) => !v)}
+                title="切换 5 小时 Workshop 逐页带读与代码攻防侧栏 (W)"
+              >
+                <BookMarked size={14} aria-hidden="true" />
+                <span>5h 带读批注</span>
+              </button>
+            )}
             <button
               type="button"
               className={notesOpen ? 'btn btn--primary btn--sm' : 'btn btn--secondary btn--sm'}
@@ -489,17 +509,36 @@ export function DocumentReader({
           </div>
         )}
 
-        {/* High-DPI PDF Canvas Stage */}
-        <PdfDocumentCanvas
-          pdfUrl={activeDoc.pdfUrl}
-          pageNum={page}
-          zoom={zoom}
-          docTitle={activeDoc.title}
-          nativeFallback={nativeFallback}
-          onToggleNative={setNativeFallback}
-          onOpenNewTab={handleOpenNewTab}
-          onLoadedPageCount={setLoadedPages}
-        />
+        {/* High-DPI PDF Canvas Stage + Optional Live Workshop Companion Split */}
+        <div
+          className={
+            workshopOpen && activeDoc.workshopGuide
+              ? 'reader-body reader-body--split'
+              : 'reader-body'
+          }
+        >
+          <PdfDocumentCanvas
+            pdfUrl={activeDoc.pdfUrl}
+            pageNum={page}
+            zoom={zoom}
+            docTitle={activeDoc.title}
+            nativeFallback={nativeFallback}
+            onToggleNative={setNativeFallback}
+            onOpenNewTab={handleOpenNewTab}
+            onLoadedPageCount={setLoadedPages}
+          />
+          {workshopOpen && activeDoc.workshopGuide && (
+            <WorkshopCompanionPanel
+              guide={activeDoc.workshopGuide}
+              archiveRepoUrl={domain.archiveRepoUrl}
+              currentPage={page}
+              onJumpPage={(p) => onChangePage(clampPage(p))}
+              onSaveToPersonalNote={(p, txt) => onAddPageNote(activeDoc.id, p, txt)}
+              onNotify={onNotify}
+              onClose={() => setWorkshopOpen(false)}
+            />
+          )}
+        </div>
 
         {/* Concise Document Abstract Footer */}
         <footer className="reader-abstract">

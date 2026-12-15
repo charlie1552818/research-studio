@@ -49,7 +49,7 @@ export function getTrackById(
 
 export interface SearchHit {
   id: string;
-  kind: 'document' | 'section' | 'track' | 'archive';
+  kind: 'document' | 'section' | 'track' | 'archive' | 'workshop';
   domainId: string;
   title: string;
   subtitle: string;
@@ -133,6 +133,46 @@ export function searchResearchCatalog(query: string): SearchHit[] {
             page: item.page,
             view: 'reader',
           });
+        }
+      }
+
+      if (doc.workshopGuide) {
+        for (const pg of doc.workshopGuide.pageGuides) {
+          const anchorStr = pg.annotations.flatMap((a) => a.anchors).join(' ');
+          const bodyStr = pg.annotations
+            .flatMap((a) => a.blocks.map((b) => b.body))
+            .join(' ');
+          const hay = `${domainPrefix} ${pg.pageLabel} ${pg.title} ${anchorStr} ${bodyStr}`.toLowerCase();
+          if (hay.includes(q)) {
+            const firstPage = pg.pages[0] ?? 1;
+            hits.push({
+              id: `ws-pg:${doc.id}:${pg.pageLabel}`,
+              kind: 'workshop',
+              domainId: domain.id,
+              title: `[带读] ${pg.pageLabel}｜${pg.title}`,
+              subtitle: `${domain.code} ${doc.shortLabel} · 建议 ${pg.minutes} 分钟`,
+              badge: `带读 p.${firstPage}`,
+              docId: doc.id,
+              page: firstPage,
+              view: 'reader',
+            });
+          }
+        }
+        for (const qa of doc.workshopGuide.defenseQas) {
+          const hay = `${domainPrefix} ${qa.question} ${qa.answer} ${qa.pageHint}`.toLowerCase();
+          if (hay.includes(q)) {
+            hits.push({
+              id: `ws-qa:${doc.id}:${qa.num}`,
+              kind: 'workshop',
+              domainId: domain.id,
+              title: `[拆弹 Q${String(qa.num).padStart(2, '0')}] ${qa.question}`,
+              subtitle: `${domain.code} 高压质疑应急 · ${qa.pageHint}`,
+              badge: `证据 p.${qa.jumpPage}`,
+              docId: doc.id,
+              page: qa.jumpPage,
+              view: 'reader',
+            });
+          }
         }
       }
     }

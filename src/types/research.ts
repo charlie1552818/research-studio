@@ -19,6 +19,74 @@ export interface TocBookmark {
   page: number;
 }
 
+export type WorkshopNoteTag = 'must-explain' | 'highlight' | 'defense' | 'code';
+
+export interface WorkshopNoteBlock {
+  tag: WorkshopNoteTag;
+  body: string;
+}
+
+export interface WorkshopPageAnnotation {
+  id: string;
+  location: string;
+  anchors: string[];
+  blocks: WorkshopNoteBlock[];
+}
+
+export interface WorkshopPageGuide {
+  pages: number[];
+  pageLabel: string;
+  zoneId: string;
+  title: string;
+  minutes: number;
+  strategy?: string;
+  annotations: WorkshopPageAnnotation[];
+}
+
+export interface WorkshopZone {
+  id: string;
+  code: string;
+  timeRange: string;
+  pageRange: string;
+  startPage: number;
+  title: string;
+  focus: string;
+}
+
+export interface WorkshopScriptRef {
+  step: string;
+  script: string;
+  archiveRelPath: string;
+  ioSummary: string;
+  keyLines: string[];
+}
+
+export interface WorkshopPitfallItem {
+  id: string;
+  title: string;
+  answer: string;
+  jumpPage?: number;
+}
+
+export interface WorkshopDefenseQa {
+  num: number;
+  question: string;
+  answer: string;
+  jumpPage: number;
+  pageHint: string;
+}
+
+export interface DocumentWorkshopGuide {
+  title: string;
+  totalDurationLabel: string;
+  subtitle: string;
+  zones: WorkshopZone[];
+  pageGuides: WorkshopPageGuide[];
+  codeScripts: WorkshopScriptRef[];
+  hiddenPitfalls: WorkshopPitfallItem[];
+  defenseQas: WorkshopDefenseQa[];
+}
+
 export interface ResearchDocument {
   id: string;
   domainId: string;
@@ -35,6 +103,7 @@ export interface ResearchDocument {
   updatedLabel: string;
   abstract: string;
   toc: TocBookmark[];
+  workshopGuide?: DocumentWorkshopGuide;
 }
 
 export interface PaperMetric {

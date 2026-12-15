@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  BookMarked,
   BookOpen,
   Check,
   CheckSquare,
@@ -61,6 +62,10 @@ export function OverviewLedger({
   );
 
   const primarySynthesisId = domain.synthesisDocIds[0] ?? domain.documents[0]?.id ?? '';
+  const primaryWorkshopDoc = useMemo(
+    () => domain.documents.find((d) => Boolean(d.workshopGuide)),
+    [domain.documents],
+  );
 
   const synthesisDocs = useMemo(
     () =>
@@ -131,6 +136,18 @@ export function OverviewLedger({
               <BookOpen size={15} aria-hidden="true" />
               <span>打开主研究报告</span>
             </button>
+            {primaryWorkshopDoc && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() =>
+                  onOpenDoc(primaryWorkshopDoc.id, userState.lastPageByDoc[primaryWorkshopDoc.id] || 1)
+                }
+              >
+                <BookMarked size={15} aria-hidden="true" />
+                <span>5h Workshop 带读批注</span>
+              </button>
+            )}
             <button type="button" className="btn btn--secondary" onClick={onJumpFramework}>
               <GitBranch size={15} aria-hidden="true" />
               <span>查看研究脉络</span>
@@ -228,7 +245,14 @@ export function OverviewLedger({
                 return (
                   <tr key={doc.id}>
                     <td>
-                      <div className="doc-cell-title">{doc.title}</div>
+                      <div className="doc-cell-title">
+                        <span>{doc.title}</span>
+                        {doc.workshopGuide && (
+                          <span className="status-tag status-tag--ok ws-inline-badge">
+                            含 5h 逐页带读 ({doc.workshopGuide.pageGuides.length} 节)
+                          </span>
+                        )}
+                      </div>
                       <div className="doc-cell-sub">{doc.subtitle}</div>
                     </td>
                     <td>
