@@ -60,6 +60,8 @@ export function OverviewLedger({
     [domain.documents],
   );
 
+  const primarySynthesisId = domain.synthesisDocIds[0] ?? domain.documents[0]?.id ?? '';
+
   const synthesisDocs = useMemo(
     () =>
       domain.synthesisDocIds
@@ -76,10 +78,29 @@ export function OverviewLedger({
     }));
   }, [domain.milestones, userState.milestoneOverrides]);
 
+  const filterByCategory = domain.tracks.length <= 1;
+
   const filteredMilestones = useMemo(() => {
     if (milestoneFilter === 'all') return milestoneStates;
+    if (filterByCategory) {
+      return milestoneStates.filter((m) => m.category === milestoneFilter);
+    }
     return milestoneStates.filter((m) => m.trackId === milestoneFilter);
-  }, [milestoneStates, milestoneFilter]);
+  }, [milestoneStates, milestoneFilter, filterByCategory]);
+
+  const domainRecentDocs = useMemo(
+    () =>
+      userState.recentDocs
+        .map((rec) => {
+          const doc = domain.documents.find((d) => d.id === rec.docId);
+          return doc ? { rec, doc } : null;
+        })
+        .filter((item): item is { rec: WorkbenchUserState['recentDocs'][number]; doc: ResearchDocument } =>
+          Boolean(item),
+        )
+        .slice(0, 4),
+    [userState.recentDocs, domain.documents],
+  );
 
   const completedCount = milestoneStates.filter((m) => m.done).length;
 
@@ -105,14 +126,14 @@ export function OverviewLedger({
             <button
               type="button"
               className="btn btn--primary"
-              onClick={() => onOpenDoc(domain.synthesisDocIds[0], 1)}
+              onClick={() => onOpenDoc(primarySynthesisId, 1)}
             >
               <BookOpen size={15} aria-hidden="true" />
-              <span>打开总括报告</span>
+              <span>打开主研究报告</span>
             </button>
             <button type="button" className="btn btn--secondary" onClick={onJumpFramework}>
               <GitBranch size={15} aria-hidden="true" />
-              <span>查看三方向脉络</span>
+              <span>查看研究脉络</span>
             </button>
             <a
               className="btn btn--secondary"
@@ -130,7 +151,7 @@ export function OverviewLedger({
         {/* Verified Tabular KPI Row */}
         <dl className="stat-strip" aria-label="项目关键数据指标">
           <div className="stat-cell">
-            <dt>论文方向</dt>
+            <dt>论文与课题</dt>
             <dd className="num">{domain.tracks.length} 篇独立投稿</dd>
           </div>
           <div className="stat-cell">
@@ -160,33 +181,33 @@ export function OverviewLedger({
       <section className="panel" aria-labelledby="synthesis-heading">
         <div className="section-bar">
           <div>
-            <h2 id="synthesis-heading">总括文档入口（统筹光学三个研究方向）</h2>
+            <h2 id="synthesis-heading">核心总括报告入口（{domain.shortName}）</h2>
             <p className="section-bar__sub">
-              直接在线翻阅 78 页完整合册或 26 页精简预览，亦支持一键跳转至三大方向的对应起始页。
+              直接在线翻阅当前方向完整研究报告，亦支持一键跳转至各核心章节或子方向对应起始页。
             </p>
           </div>
-          <div className="quick-jumps" aria-label="总括报告章节直达">
-            <button
-              type="button"
-              className="btn btn--quiet btn--sm"
-              onClick={() => onOpenDoc('optics-synthesis-full', 4)}
-            >
-              A1 远场主极大 (p.4)
-            </button>
-            <button
-              type="button"
-              className="btn btn--quiet btn--sm"
-              onClick={() => onOpenDoc('optics-synthesis-full', 15)}
-            >
-              A2 菲涅尔缺级劈裂 (p.15)
-            </button>
-            <button
-              type="button"
-              className="btn btn--quiet btn--sm"
-              onClick={() => onOpenDoc('optics-synthesis-full', 32)}
-            >
-              A3 反相区偏移 (p.32)
-            </button>
+          <div className="quick-jumps" aria-label="核心报告章节直达">
+            {domain.tracks.length > 1
+              ? domain.tracks.map((track) => (
+                  <button
+                    key={track.id}
+                    type="button"
+                    className="btn btn--quiet btn--sm"
+                    onClick={() => onOpenDoc(primarySynthesisId, track.synthesisJumpPage)}
+                  >
+                    {track.code} {track.regimeTag} (p.{track.synthesisJumpPage})
+                  </button>
+                ))
+              : domain.frameworkNodes.map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    className="btn btn--quiet btn--sm"
+                    onClick={() => onOpenDoc(node.jumpDocId, node.jumpPage)}
+                  >
+                    {node.step} (p.{node.jumpPage})
+                  </button>
+                ))}
           </div>
         </div>
 
@@ -250,9 +271,9 @@ export function OverviewLedger({
       <section className="panel" aria-labelledby="tracks-heading">
         <div className="section-bar">
           <div>
-            <h2 id="tracks-heading">三篇光学论文进度与阅读台账</h2>
+            <h2 id="tracks-heading">{domain.shortName}论文进度与阅读台账</h2>
             <p className="section-bar__sub">
-              每篇论文均配备中英文原件直达入口、控制方程、实测指标与本地个人科研备忘。
+              每篇论文均配备中英文原件直达入口、控制方程、实测/仿真指标与本地个人科研备忘。
             </p>
           </div>
           <button type="button" className="btn btn--secondary btn--sm" onClick={onJumpArtifacts}>
@@ -305,7 +326,9 @@ export function OverviewLedger({
                             ? `英文稿 (${doc.pages}p)`
                             : doc.category === 'supplement-en'
                               ? `补充材料 (${doc.pages}p)`
-                              : `中文报告 (${doc.pages}p)`}
+                              : doc.category === 'synthesis'
+                                ? `${doc.language === 'EN' ? '英文报告' : '总括报告'} (${doc.pages}p)`
+                                : `中文报告 (${doc.pages}p)`}
                         </span>
                       </button>
                     ))}
@@ -348,9 +371,9 @@ export function OverviewLedger({
                     <button
                       type="button"
                       className="btn btn--quiet btn--sm"
-                      onClick={() => onOpenDoc('optics-synthesis-full', track.synthesisJumpPage)}
+                      onClick={() => onOpenDoc(primarySynthesisId, track.synthesisJumpPage)}
                     >
-                      <span>总括对应页 (p.{track.synthesisJumpPage})</span>
+                      <span>报告对应页 (p.{track.synthesisJumpPage})</span>
                     </button>
                     <button
                       type="button"
@@ -409,9 +432,9 @@ export function OverviewLedger({
         <section className="panel" aria-labelledby="milestones-heading">
           <div className="section-bar section-bar--compact">
             <div>
-              <h2 id="milestones-heading">投稿与补测推进清单</h2>
+              <h2 id="milestones-heading">投稿与核验推进清单</h2>
               <p className="section-bar__sub">
-                汇总自各稿件 Limitations 与 Retest_Checklist_20261115.md，可勾选追踪。
+                汇总自各稿件审稿局限、补测规程与投稿自检项，支持本机勾选追踪与导出备份。
               </p>
             </div>
             <button type="button" className="btn btn--quiet btn--sm" onClick={onExportBackup}>
@@ -420,14 +443,22 @@ export function OverviewLedger({
             </button>
           </div>
 
-          <div className="filter-strip" role="tablist" aria-label="按论文方向筛选任务">
-            {[
-              { id: 'all', label: `全部 (${milestoneStates.length})` },
-              ...domain.tracks.map((t) => ({
-                id: t.id,
-                label: `${t.code} ${t.targetJournal.split(' ')[0]}`,
-              })),
-            ].map((tab) => (
+          <div className="filter-strip" role="tablist" aria-label="筛选推进任务">
+            {(filterByCategory
+              ? [
+                  { id: 'all', label: `全部 (${milestoneStates.length})` },
+                  { id: 'submission', label: '投稿准备' },
+                  { id: 'experiment', label: '仿真与补测' },
+                  { id: 'verification', label: '理论与核验' },
+                ]
+              : [
+                  { id: 'all', label: `全部 (${milestoneStates.length})` },
+                  ...domain.tracks.map((t) => ({
+                    id: t.id,
+                    label: `${t.code} ${t.targetJournal.split(' ')[0]}`,
+                  })),
+                ]
+            ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -479,9 +510,9 @@ export function OverviewLedger({
         <section className="panel" aria-labelledby="apparatus-heading">
           <div className="section-bar section-bar--compact">
             <div>
-              <h2 id="apparatus-heading">共享实验装置参数基线</h2>
+              <h2 id="apparatus-heading">共享基准系统与参数配置</h2>
               <p className="section-bar__sub">
-                三篇论文共用同一套 650 nm 扫描双缝/多缝实验装置与原始扫描数据。
+                当前方向全部报告、投稿稿件及实验/仿真数据共享的基准物理参数与约束基线。
               </p>
             </div>
           </div>
@@ -498,25 +529,21 @@ export function OverviewLedger({
             ))}
           </dl>
 
-          {userState.recentDocs.length > 0 && (
+          {domainRecentDocs.length > 0 && (
             <div className="recent-strip">
               <h3 className="recent-strip__title">最近阅读位置</h3>
               <div className="recent-list">
-                {userState.recentDocs.slice(0, 4).map((rec) => {
-                  const doc = domain.documents.find((d) => d.id === rec.docId);
-                  if (!doc) return null;
-                  return (
-                    <button
-                      key={rec.docId}
-                      type="button"
-                      className="recent-item"
-                      onClick={() => onOpenDoc(doc.id, rec.page)}
-                    >
-                      <span className="recent-item__name">{doc.shortLabel}</span>
-                      <span className="num recent-item__page">第 {rec.page} 页</span>
-                    </button>
-                  );
-                })}
+                {domainRecentDocs.map(({ rec, doc }) => (
+                  <button
+                    key={rec.docId}
+                    type="button"
+                    className="recent-item"
+                    onClick={() => onOpenDoc(doc.id, rec.page)}
+                  >
+                    <span className="recent-item__name">{doc.shortLabel}</span>
+                    <span className="num recent-item__page">第 {rec.page} 页</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}

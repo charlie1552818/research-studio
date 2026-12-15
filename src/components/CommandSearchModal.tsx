@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, FileText, FolderGit2, Search, X } from 'lucide-react';
-import { searchResearchCatalog } from '../data/registry';
+import { getDefaultSearchHits, searchResearchCatalog } from '../data/registry';
 import type { SearchHit } from '../data/registry';
 
 interface CommandSearchModalProps {
@@ -23,7 +23,7 @@ export function CommandSearchModal({ open, onClose, onSelectHit }: CommandSearch
 
   const hits = useMemo(() => {
     if (!query.trim()) {
-      return searchResearchCatalog('Paper').slice(0, 10);
+      return getDefaultSearchHits();
     }
     return searchResearchCatalog(query);
   }, [query]);
@@ -73,7 +73,7 @@ export function CommandSearchModal({ open, onClose, onSelectHit }: CommandSearch
             ref={inputRef}
             type="search"
             className="search-modal__input"
-            placeholder="搜索报告名称、期刊稿件、章节标题（如 EJP、折分岔、GUM、引理、总括）…"
+            placeholder="搜索方向代码、报告名称、期刊稿件或章节（如 EJP、SA-IRL-FTC、科技管理研究、颠覆性、总括）…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -90,7 +90,7 @@ export function CommandSearchModal({ open, onClose, onSelectHit }: CommandSearch
         <div className="search-modal__results">
           {hits.length === 0 ? (
             <div className="search-empty">
-              未找到与「{query}」匹配的文档、章节或归档路径。可尝试搜索：EJP、JOSA A、MST、总括、命题、暗纹、GUM。
+              未找到与「{query}」匹配的文档、章节或归档路径。可尝试搜索：EJP、JOSA A、SA-IRL-FTC、科技管理研究、颠覆性、总括。
             </div>
           ) : (
             <ul className="search-list">

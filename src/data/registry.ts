@@ -1,4 +1,9 @@
 import { opticsDomain } from './domains/optics';
+import { satelliteControlDomain } from './domains/satellite-control';
+import { satelliteFtcDomain } from './domains/satellite-ftc';
+import { uavSafetyDomain } from './domains/uav-safety';
+import { scienceEvalDomain } from './domains/science-eval';
+import { aerialControlDomain } from './domains/aerial-control';
 import type { ResearchDocument, ResearchDomain, PaperTrack } from '../types/research';
 
 /**
@@ -6,7 +11,14 @@ import type { ResearchDocument, ResearchDomain, PaperTrack } from '../types/rese
  * Adding a new research direction in the future only requires creating
  * `src/data/domains/<domainId>.ts` and appending it to `RESEARCH_DOMAINS`.
  */
-export const RESEARCH_DOMAINS: ResearchDomain[] = [opticsDomain];
+export const RESEARCH_DOMAINS: ResearchDomain[] = [
+  opticsDomain,
+  satelliteControlDomain,
+  satelliteFtcDomain,
+  uavSafetyDomain,
+  scienceEvalDomain,
+  aerialControlDomain,
+];
 
 export function getDomainById(domainId: string | null | undefined): ResearchDomain {
   if (domainId) {
@@ -48,20 +60,41 @@ export interface SearchHit {
   archivePath?: string;
 }
 
+export function getDefaultSearchHits(): SearchHit[] {
+  const hits: SearchHit[] = [];
+  for (const domain of RESEARCH_DOMAINS) {
+    for (const doc of domain.documents.slice(0, 2)) {
+      hits.push({
+        id: `default:${doc.id}`,
+        kind: 'document',
+        domainId: domain.id,
+        title: doc.title,
+        subtitle: `${domain.code} ${domain.shortName} / ${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
+        badge: doc.language === 'EN' ? '英文稿件' : '中文文档',
+        docId: doc.id,
+        page: 1,
+        view: 'reader',
+      });
+    }
+  }
+  return hits.slice(0, 12);
+}
+
 export function searchResearchCatalog(query: string): SearchHit[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const hits: SearchHit[] = [];
 
   for (const domain of RESEARCH_DOMAINS) {
+    const domainPrefix = `${domain.code} ${domain.name} ${domain.shortName}`.toLowerCase();
     for (const track of domain.tracks) {
-      const hay = `${track.code} ${track.titleCn} ${track.titleEn} ${track.targetJournal} ${track.summary} ${track.regimeTag} ${track.governingParam}`.toLowerCase();
+      const hay = `${domainPrefix} ${track.code} ${track.titleCn} ${track.titleEn} ${track.targetJournal} ${track.summary} ${track.regimeTag} ${track.governingParam}`.toLowerCase();
       if (hay.includes(q)) {
         hits.push({
           id: `track:${domain.id}:${track.id}`,
           kind: 'track',
           domainId: domain.id,
-          title: `${track.code} ${track.titleCn}`,
+          title: `${domain.code} ${track.code} ${track.titleCn}`,
           subtitle: track.targetJournal,
           badge: '论文方向',
           docId: track.primaryDocIds[0],
@@ -72,14 +105,14 @@ export function searchResearchCatalog(query: string): SearchHit[] {
     }
 
     for (const doc of domain.documents) {
-      const docHay = `${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.abstract} ${doc.archivePath}`.toLowerCase();
+      const docHay = `${domainPrefix} ${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.abstract} ${doc.archivePath}`.toLowerCase();
       if (docHay.includes(q)) {
         hits.push({
           id: `doc:${doc.id}`,
           kind: 'document',
           domainId: domain.id,
           title: doc.title,
-          subtitle: `${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
+          subtitle: `${domain.code} ${domain.shortName} / ${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
           badge: doc.language === 'EN' ? '英文稿件' : '中文文档',
           docId: doc.id,
           page: 1,
@@ -94,7 +127,7 @@ export function searchResearchCatalog(query: string): SearchHit[] {
             kind: 'section',
             domainId: domain.id,
             title: item.title,
-            subtitle: `${doc.shortLabel} (p.${item.page})`,
+            subtitle: `${domain.code} ${doc.shortLabel} (p.${item.page})`,
             badge: `第 ${item.page} 页`,
             docId: doc.id,
             page: item.page,
@@ -105,14 +138,14 @@ export function searchResearchCatalog(query: string): SearchHit[] {
     }
 
     for (const entry of domain.archiveEntries) {
-      const hay = `${entry.path} ${entry.description} ${entry.countSummary}`.toLowerCase();
+      const hay = `${domainPrefix} ${entry.path} ${entry.description} ${entry.countSummary}`.toLowerCase();
       if (hay.includes(q)) {
         hits.push({
           id: `arc:${domain.id}:${entry.path}`,
           kind: 'archive',
           domainId: domain.id,
           title: entry.path,
-          subtitle: entry.description,
+          subtitle: `${domain.code} / ${entry.description}`,
           badge: '归档路径',
           view: 'artifacts',
           archivePath: entry.path,

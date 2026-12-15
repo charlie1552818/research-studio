@@ -243,17 +243,29 @@ export default function App() {
 
   const handleSearchSelect = useCallback(
     (hit: SearchHit) => {
-      if (hit.domainId !== domain.id) {
-        setDomainId(hit.domainId);
+      const targetDomain = getDomainById(hit.domainId);
+      if (targetDomain.id !== domain.id) {
+        setDomainId(targetDomain.id);
       }
       if (hit.view === 'reader' && hit.docId) {
-        handleOpenDoc(hit.docId, hit.page ?? 1);
+        const targetDoc = getDocumentById(targetDomain, hit.docId);
+        const nextPage = hit.page ?? userState.lastPageByDoc[targetDoc.id] ?? 1;
+        const safePage = Math.max(1, Math.min(targetDoc.pages, nextPage));
+        setActiveDocId(targetDoc.id);
+        setActivePage(safePage);
+        setActiveView('reader');
+        recordDocVisit(targetDoc.id, safePage);
+        window.scrollTo({ top: 0, behavior: 'auto' });
       } else {
+        if (targetDomain.id !== domain.id) {
+          setActiveDocId(targetDomain.documents[0]?.id || '');
+          setActivePage(1);
+        }
         setActiveView(hit.view);
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
     },
-    [domain.id, handleOpenDoc],
+    [domain.id, userState.lastPageByDoc, recordDocVisit],
   );
 
   const handleOpenDocNewTab = useCallback(
@@ -400,6 +412,7 @@ export default function App() {
         <div className="container">
           {activeView === 'overview' && (
             <OverviewLedger
+              key={domain.id}
               domain={domain}
               userState={userState}
               onOpenDoc={handleOpenDoc}
@@ -413,7 +426,7 @@ export default function App() {
           )}
 
           {activeView === 'framework' && (
-            <FrameworkView domain={domain} onOpenDoc={handleOpenDoc} />
+            <FrameworkView key={domain.id} domain={domain} onOpenDoc={handleOpenDoc} />
           )}
 
           {activeView === 'reader' && (
@@ -431,7 +444,7 @@ export default function App() {
           )}
 
           {activeView === 'artifacts' && (
-            <ArtifactsView domain={domain} onOpenDoc={handleOpenDoc} />
+            <ArtifactsView key={domain.id} domain={domain} onOpenDoc={handleOpenDoc} />
           )}
         </div>
       </main>

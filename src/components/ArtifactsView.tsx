@@ -13,7 +13,7 @@ const CATEGORY_TABS: Array<{ id: 'all' | ArchiveDirectoryEntry['category']; labe
   { id: 'report', label: '报告文档' },
   { id: 'submission', label: '期刊投稿包' },
   { id: 'code', label: '分析与绘图代码' },
-  { id: 'data', label: '实验数据' },
+  { id: 'data', label: '实验与仿真数据' },
   { id: 'reference', label: '参考文献' },
   { id: 'meta', label: '台账与补测' },
 ];
@@ -57,7 +57,7 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
               <span className="status-tag status-tag--neutral mono">{domain.archiveRepoName}</span>
             </div>
             <p className="domain-head__lead">
-              本地项目全部源码、LaTeX 工程、原始与处理后数据、三篇投稿包及 65 篇参考文献已同步至私有归档仓库（已剔除 4 份重复字体副本与 LaTeX 编译临时产物）。
+              本地项目全部源码、LaTeX 工程、原始与处理后数据、投稿稿件及 {domain.archiveStats.referenceCount} 篇本地参考文献已同步至私有归档仓库（已剔除重复字体副本与编译临时产物）。
             </p>
           </div>
           <div className="domain-head__actions">
@@ -74,7 +74,7 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
             <button
               type="button"
               className="btn btn--secondary"
-              onClick={() => onOpenDoc('optics-paper1-ejp', 1)}
+              onClick={() => onOpenDoc(domain.documents[0]?.id ?? '', 1)}
             >
               <BookOpen size={15} aria-hidden="true" />
               <span>切回 PDF 阅读器</span>
@@ -193,7 +193,7 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
           <div>
             <h2 id="pipeline-heading">可复现计算与出图依赖顺序</h2>
             <p className="section-bar__sub">
-              整理自归档库根目录 README.md 与 Paper 1 EJP 独立复现包，确保所有表格和数值随时可重算。
+              整理自归档库根目录 README.md 与自动化脚本，确保所有表格、图件和数值随时可重算。
             </p>
           </div>
           <span className="status-tag status-tag--ok">
@@ -207,7 +207,7 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
             <li key={idx} className="pipeline-step">
               <span className="pipeline-step__num num">
                 <GitCommitHorizontal size={14} aria-hidden="true" />
-                <span>0{idx + 1}</span>
+                <span>{String(idx + 1).padStart(2, '0')}</span>
               </span>
               <span className="pipeline-step__text mono">{step}</span>
             </li>
