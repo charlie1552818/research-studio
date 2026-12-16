@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'research-studio-shell-v2';
+const SHELL_CACHE = 'research-studio-shell-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',

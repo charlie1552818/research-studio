@@ -23,6 +23,7 @@ import type {
 import { buildArchiveBlobUrl } from '../utils/storage';
 
 type WorkshopTab = 'page' | 'timeline' | 'code' | 'qa';
+type CodeSubSection = 'cleaning' | 'scripts' | 'pitfalls';
 
 interface WorkshopCompanionPanelProps {
   guide: DocumentWorkshopGuide;
@@ -53,6 +54,7 @@ export function WorkshopCompanionPanel({
   onClose,
 }: WorkshopCompanionPanelProps) {
   const [tab, setTab] = useState<WorkshopTab>('page');
+  const [codeSub, setCodeSub] = useState<CodeSubSection>('cleaning');
   const [tagFilter, setTagFilter] = useState<'all' | WorkshopNoteTag>('all');
   const [qaQuery, setQaQuery] = useState<string>('');
 
@@ -362,59 +364,167 @@ export function WorkshopCompanionPanel({
 
         {tab === 'code' && (
           <div className="ws-stack">
-            <div className="ws-section-label">本地 5 步复现流水线与精确行号</div>
-            {guide.codeScripts.map((sc) => (
-              <article key={sc.step} className="ws-code-card">
-                <div className="ws-code-card__head">
-                  <div className="ws-code-card__title-wrap">
-                    <span className="code-stamp code-stamp--sm">{sc.step}</span>
-                    <span className="ws-code-card__file mono">
-                      <Terminal size={12} aria-hidden="true" />
-                      {sc.script}
-                    </span>
-                  </div>
-                  <a
-                    className="ws-mini-btn"
-                    href={buildArchiveBlobUrl(archiveRepoUrl, sc.archiveRelPath)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="在 GitHub 私有归档库查看源码"
-                  >
-                    <span>源码</span>
-                    <ExternalLink size={11} aria-hidden="true" />
-                  </a>
-                </div>
-                <p className="ws-code-card__io">{sc.ioSummary}</p>
-                <ul className="ws-code-lines">
-                  {sc.keyLines.map((ln, idx) => (
-                    <li key={idx}>{ln}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
+            <div className="ws-filter-bar" role="tablist" aria-label="代码与数据子视图">
+              {guide.cleaningLogic && guide.cleaningLogic.length > 0 && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={codeSub === 'cleaning'}
+                  className={
+                    codeSub === 'cleaning'
+                      ? 'ws-filter-chip ws-tag--code is-active'
+                      : 'ws-filter-chip ws-tag--code'
+                  }
+                  onClick={() => setCodeSub('cleaning')}
+                >
+                  程序清洗逻辑 ({guide.cleaningLogic.length})
+                </button>
+              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={codeSub === 'scripts'}
+                className={codeSub === 'scripts' ? 'ws-filter-chip is-active' : 'ws-filter-chip'}
+                onClick={() => setCodeSub('scripts')}
+              >
+                复现脚本行号 ({guide.codeScripts.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={codeSub === 'pitfalls'}
+                className={
+                  codeSub === 'pitfalls'
+                    ? 'ws-filter-chip ws-tag--highlight is-active'
+                    : 'ws-filter-chip ws-tag--highlight'
+                }
+                onClick={() => setCodeSub('pitfalls')}
+              >
+                工程暗雷 ({guide.hiddenPitfalls.length})
+              </button>
+            </div>
 
-            <div className="ws-section-label">深度审计 8 个隐藏工程暗雷（防技术流拷问）</div>
-            {guide.hiddenPitfalls.map((pit, idx) => (
-              <article key={pit.id} className="ws-pitfall-card">
-                <div className="ws-pitfall-card__head">
-                  <span className="ws-pitfall-card__num num">#{idx + 1}</span>
-                  <h3 className="ws-pitfall-card__title">{pit.title}</h3>
+            {codeSub === 'cleaning' && guide.cleaningLogic && (
+              <>
+                <div className="ws-intro-box">
+                  <div className="ws-intro-box__title">自动化程序清洗总账（零手工挑拣 · 100% 确定性复现）</div>
+                  <p className="ws-intro-box__sub">
+                    全部 40.8 万参考期刊、37.0 万二级学科与 9.1 万施引清洗均由 3 份 Python 并发脚本 + 1 份 R 计量脚本（共 3,260 行）按确定性规则自动完成；完整 database/（含 12 份原始 API 快照）仅 43.38 MB，4 条命令可在个人电脑全链路重跑。
+                  </p>
                 </div>
-                <p className="ws-pitfall-card__ans">{pit.answer}</p>
-                {pit.jumpPage && (
-                  <button
-                    type="button"
-                    className="ws-mini-btn"
-                    onClick={() => {
-                      onJumpPage(pit.jumpPage!);
-                      setTab('page');
-                    }}
-                  >
-                    <span>定位对应页 p.{pit.jumpPage}</span>
-                  </button>
-                )}
-              </article>
-            ))}
+                {guide.cleaningLogic.map((rule, idx) => (
+                  <article key={rule.stage} className="ws-clean-card">
+                    <div className="ws-clean-card__head">
+                      <span className="ws-clean-card__badge num">S{idx + 1}</span>
+                      <div className="ws-clean-card__title-group">
+                        <h3 className="ws-clean-card__title">{rule.stage}</h3>
+                        <span className="ws-clean-card__ref mono">{rule.scriptRef}</span>
+                      </div>
+                      <a
+                        className="ws-mini-btn"
+                        href={buildArchiveBlobUrl(archiveRepoUrl, rule.archiveRelPath)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="在 GitHub 私有归档库查看源码"
+                      >
+                        <span>源码</span>
+                        <ExternalLink size={11} aria-hidden="true" />
+                      </a>
+                    </div>
+                    <div className="ws-clean-card__meta">
+                      <div className="ws-clean-meta-row">
+                        <span className="ws-clean-meta-k">处理规模</span>
+                        <span className="ws-clean-meta-v num">{rule.scale}</span>
+                      </div>
+                      <div className="ws-clean-meta-row">
+                        <span className="ws-clean-meta-k">并发与算力</span>
+                        <span className="ws-clean-meta-v">{rule.concurrency}</span>
+                      </div>
+                    </div>
+                    <ul className="ws-code-lines">
+                      {rule.rules.map((r, rIdx) => (
+                        <li key={rIdx}>{r}</li>
+                      ))}
+                    </ul>
+                    <div className="ws-clean-card__foot">
+                      <span className="ws-clean-card__proof">{rule.auditProof}</span>
+                      <button
+                        type="button"
+                        className="ws-mini-btn"
+                        onClick={() => {
+                          onJumpPage(rule.jumpPage);
+                          setTab('page');
+                        }}
+                      >
+                        <span>定位 p.{rule.jumpPage}</span>
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </>
+            )}
+
+            {codeSub === 'scripts' && (
+              <>
+                <div className="ws-section-label">本地 5 步复现流水线与精确行号</div>
+                {guide.codeScripts.map((sc) => (
+                  <article key={sc.step} className="ws-code-card">
+                    <div className="ws-code-card__head">
+                      <div className="ws-code-card__title-wrap">
+                        <span className="code-stamp code-stamp--sm">{sc.step}</span>
+                        <span className="ws-code-card__file mono">
+                          <Terminal size={12} aria-hidden="true" />
+                          {sc.script}
+                        </span>
+                      </div>
+                      <a
+                        className="ws-mini-btn"
+                        href={buildArchiveBlobUrl(archiveRepoUrl, sc.archiveRelPath)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="在 GitHub 私有归档库查看源码"
+                      >
+                        <span>源码</span>
+                        <ExternalLink size={11} aria-hidden="true" />
+                      </a>
+                    </div>
+                    <p className="ws-code-card__io">{sc.ioSummary}</p>
+                    <ul className="ws-code-lines">
+                      {sc.keyLines.map((ln, idx) => (
+                        <li key={idx}>{ln}</li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </>
+            )}
+
+            {codeSub === 'pitfalls' && (
+              <>
+                <div className="ws-section-label">深度审计 8 个隐藏工程暗雷（防技术流拷问）</div>
+                {guide.hiddenPitfalls.map((pit, idx) => (
+                  <article key={pit.id} className="ws-pitfall-card">
+                    <div className="ws-pitfall-card__head">
+                      <span className="ws-pitfall-card__num num">#{idx + 1}</span>
+                      <h3 className="ws-pitfall-card__title">{pit.title}</h3>
+                    </div>
+                    <p className="ws-pitfall-card__ans">{pit.answer}</p>
+                    {pit.jumpPage && (
+                      <button
+                        type="button"
+                        className="ws-mini-btn"
+                        onClick={() => {
+                          onJumpPage(pit.jumpPage!);
+                          setTab('page');
+                        }}
+                      >
+                        <span>定位对应页 p.{pit.jumpPage}</span>
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </>
+            )}
           </div>
         )}
 

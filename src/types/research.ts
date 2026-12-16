@@ -53,6 +53,17 @@ export interface WorkshopZone {
   focus: string;
 }
 
+export interface WorkshopCleaningRule {
+  stage: string;
+  scriptRef: string;
+  archiveRelPath: string;
+  scale: string;
+  concurrency: string;
+  rules: string[];
+  auditProof: string;
+  jumpPage: number;
+}
+
 export interface WorkshopScriptRef {
   step: string;
   script: string;
@@ -82,6 +93,7 @@ export interface DocumentWorkshopGuide {
   subtitle: string;
   zones: WorkshopZone[];
   pageGuides: WorkshopPageGuide[];
+  cleaningLogic?: WorkshopCleaningRule[];
   codeScripts: WorkshopScriptRef[];
   hiddenPitfalls: WorkshopPitfallItem[];
   defenseQas: WorkshopDefenseQa[];

@@ -174,6 +174,22 @@ export function searchResearchCatalog(query: string): SearchHit[] {
             });
           }
         }
+        for (const cl of doc.workshopGuide.cleaningLogic ?? []) {
+          const hay = `${domainPrefix} ${cl.stage} ${cl.scriptRef} ${cl.scale} ${cl.concurrency} ${cl.rules.join(' ')} ${cl.auditProof}`.toLowerCase();
+          if (hay.includes(q)) {
+            hits.push({
+              id: `ws-clean:${doc.id}:${cl.stage}`,
+              kind: 'workshop',
+              domainId: domain.id,
+              title: `[清洗逻辑] ${cl.stage}`,
+              subtitle: `${cl.scriptRef} · ${cl.scale}`,
+              badge: `定位 p.${cl.jumpPage}`,
+              docId: doc.id,
+              page: cl.jumpPage,
+              view: 'reader',
+            });
+          }
+        }
       }
     }
 
