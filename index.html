@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ECE4D2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1B1A17" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="科研工作台" />
+    <title>科研项目管理工作台 — Research Studio</title>
+    <meta
+      name="description"
+      content="面向多科研方向的纯科研项目管理与文献阅读工作台：论文进度台账、研究脉络总览、内置高清 PDF 原件阅读器与归档代码数据索引。"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('research-studio-theme-v1');
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-DjKF1w5J.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/react-vendor-DJiRVR1m.js">
+    <link rel="modulepreload" crossorigin href="./assets/katex-vendor-io5NZ0Ct.js">
+    <link rel="modulepreload" crossorigin href="./assets/pdfjs-vendor-CtC9ZYfK.js">
+    <link rel="stylesheet" crossorigin href="./assets/katex-vendor-DxB02YXk.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-C3FJw57i.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
