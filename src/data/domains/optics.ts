@@ -1,4 +1,5 @@
 import type { ResearchDomain } from '../../types/research';
+import { OPTICS_REFERENCE_DOCS } from './optics-references';
 
 const ARCHIVE_REPO_URL = 'https://github.com/charlie1552818/optics-diffraction-archive';
 
@@ -19,7 +20,7 @@ export const opticsDomain: ResearchDomain = {
     referenceCount: 65,
   },
   overviewLead:
-    '围绕同一套 650 nm 扫描双缝/多缝干涉实验平台（PASCO OS-8441 / OS-8442），系统拆解三个耦合的经典波动光学问题并形成 1 份 78 页总括报告与 3 篇独立期刊投稿方向。',
+    '围绕同一套 650 nm 扫描双缝/多缝干涉实验平台（PASCO OS-8441 / OS-8442），系统拆解三个经典波动光学问题并形成 1 份 78 页总括报告、1 份增补实验申请、3 篇独立期刊投稿方向（A1/EJP、A2/JOSA A、A3/MST），以及按 A1 / A2 / A3 分组的全部 65 篇在线直读加密参考文献。',
   apparatus: [
     { label: '光源与波长', value: '650 nm 半导体激光器', note: '水平准直光束，100 Hz 同步采样' },
     { label: '固定双缝标称几何', value: 'a = 0.10 mm, d = 0.50 mm', note: '实测拟合 η = 0.20414 (d/a = 4.899)' },
@@ -28,7 +29,11 @@ export const opticsDomain: ResearchDomain = {
     { label: '多缝对比盘', value: 'N = 2, 3, 4, 5', note: '标称 a = 0.04 mm, d = 0.25 mm, D = 80 cm' },
     { label: '扫描数据规模', value: '72 组完整扫描', note: '6 孔径 × 3 增益 (L/M/H) × 双向 × 明/暗本底' },
   ],
-  synthesisDocIds: ['optics-synthesis-full', 'optics-synthesis-brief'],
+  synthesisDocIds: [
+    'optics-synthesis-full',
+    'optics-synthesis-brief',
+    'optics-supplementary-proposal',
+  ],
   tracks: [
     {
       id: 'paper1',
@@ -180,6 +185,24 @@ export const opticsDomain: ResearchDomain = {
         { level: 1, title: '附录：近场缺级弱峰引理与 40 窗口明细', page: 22 },
         { level: 1, title: '附录：宽光圈条纹偏移引理', page: 26 },
       ],
+    },
+    {
+      id: 'optics-supplementary-proposal',
+      domainId: 'optics',
+      trackId: 'synthesis',
+      title: '增补实验申请（PASCO 双缝器件标定精度评估与后续实验方案）',
+      subtitle: '面向物理实验指导教师的 1 页精简申请，汇总现有器件显微标定方案、优先度排序与实验室协调事项',
+      shortLabel: '增补实验申请',
+      category: 'proposal-cn',
+      language: 'CN',
+      pdfUrl: './docs-enc/optics/supplementary-experiment-application.pdf.enc',
+      archivePath: 'report/增补实验申请.pdf',
+      pages: 1,
+      sizeMb: 0.48,
+      updatedLabel: '1 页定稿版',
+      abstract:
+        '针对 A1/EJP、A2/JOSA A 与 A3/MST 三篇投稿稿件的审稿与实验补测需求，说明不需新加工微米级狭缝、依托实验室现有 PASCO 狭缝盘、OS-8441 衍射扫描器与常规显微镜/分光计执行器件尺寸标定与因果验证实验的精简申请方案。',
+      toc: [],
     },
     {
       id: 'optics-paper1-ejp',
@@ -382,6 +405,7 @@ export const opticsDomain: ResearchDomain = {
         { level: 1, title: '参考文献与附录引理 1–2', page: 15 },
       ],
     },
+    ...OPTICS_REFERENCE_DOCS,
   ],
   frameworkSummary:
     '三个论文方向并非孤立课题，而是同一物理光场在三个无量纲尺度（缝宽缝距比 η、菲涅尔包络偏移 τ、归一化探测孔径 w₀）上逐级展开的完整测量链条：从理想远场点探测的精确主极大与分支结构（Paper 1），推进到有限传播距离下的错位包络缺级折分岔（Paper 2），最终落到真实有限孔径探测器卷积引起的反相与不对称偏移及全波形反演（Paper 3），并在 78 页总括报告中合流。',
@@ -466,6 +490,13 @@ export const opticsDomain: ResearchDomain = {
       trackId: 'synthesis',
     },
     {
+      path: 'report/增补实验申请.pdf',
+      category: 'report',
+      countSummary: '1 页 / 0.48 MB',
+      description: '面向指导教师的 PASCO 双缝器件标定精度评估与后续验证实验精简申请（支持在线直读）',
+      trackId: 'synthesis',
+    },
+    {
       path: 'report/Paper1_远场主极大求解公式/submission_EJP',
       category: 'submission',
       countSummary: 'EJP 10 页 + 5 图 + code/data',
@@ -507,8 +538,8 @@ export const opticsDomain: ResearchDomain = {
     {
       path: 'references',
       category: 'reference',
-      countSummary: '65 篇本地 PDF',
-      description: '项目引用的全部经浏览器下载存档的原始论文与仪器手册 PDF（仅存于私有归档库）',
+      countSummary: '65 篇加密直读 PDF',
+      description: '项目引用的全部 65 篇经浏览器下载存档的原始论文与仪器手册 PDF（已全部 AES-256-GCM 加密，可按 A1 / A2 / A3 在线直接渲染、翻页与缩放阅读）',
     },
     {
       path: 'manuscript_materials',

@@ -2,9 +2,11 @@ export type WorkspaceView = 'overview' | 'framework' | 'reader' | 'artifacts';
 
 export type DocumentCategory =
   | 'synthesis'
+  | 'proposal-cn'
   | 'report-cn'
   | 'manuscript-en'
-  | 'supplement-en';
+  | 'supplement-en'
+  | 'reference';
 
 export type TrackStage =
   | 'ready_to_submit'
@@ -103,6 +105,8 @@ export interface ResearchDocument {
   id: string;
   domainId: string;
   trackId: string | 'synthesis';
+  refTrackIds?: string[];
+  refCode?: string;
   title: string;
   subtitle: string;
   shortLabel: string;

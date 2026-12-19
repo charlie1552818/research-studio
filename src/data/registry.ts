@@ -63,14 +63,19 @@ export interface SearchHit {
 export function getDefaultSearchHits(): SearchHit[] {
   const hits: SearchHit[] = [];
   for (const domain of RESEARCH_DOMAINS) {
-    for (const doc of domain.documents.slice(0, 2)) {
+    for (const doc of domain.documents.filter((d) => d.category !== 'reference').slice(0, 2)) {
       hits.push({
         id: `default:${doc.id}`,
         kind: 'document',
         domainId: domain.id,
         title: doc.title,
         subtitle: `${domain.code} ${domain.shortName} / ${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
-        badge: doc.language === 'EN' ? '英文稿件' : '中文文档',
+        badge:
+          doc.category === 'proposal-cn'
+            ? '实验申请'
+            : doc.language === 'EN'
+              ? '英文稿件'
+              : '中文文档',
         docId: doc.id,
         page: 1,
         view: 'reader',
@@ -105,15 +110,24 @@ export function searchResearchCatalog(query: string): SearchHit[] {
     }
 
     for (const doc of domain.documents) {
-      const docHay = `${domainPrefix} ${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.abstract} ${doc.archivePath}`.toLowerCase();
+      const refGroupHay = `${doc.refCode ?? ''} ${(doc.refTrackIds ?? []).join(' ')} ${doc.updatedLabel}`;
+      const docHay = `${domainPrefix} ${refGroupHay} ${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.abstract} ${doc.archivePath}`.toLowerCase();
       if (docHay.includes(q)) {
+        const docBadge =
+          doc.category === 'reference'
+            ? `参考文献${doc.refCode ? ` ${doc.refCode}` : ''}`
+            : doc.category === 'proposal-cn'
+              ? '实验申请'
+              : doc.language === 'EN'
+                ? '英文稿件'
+                : '中文文档';
         hits.push({
           id: `doc:${doc.id}`,
           kind: 'document',
           domainId: domain.id,
           title: doc.title,
-          subtitle: `${domain.code} ${domain.shortName} / ${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
-          badge: doc.language === 'EN' ? '英文稿件' : '中文文档',
+          subtitle: `${domain.code} ${domain.shortName}${doc.category === 'reference' ? ` · ${doc.updatedLabel}` : ''} / ${doc.pages} 页 / ${doc.sizeMb.toFixed(2)} MB`,
+          badge: docBadge,
           docId: doc.id,
           page: 1,
           view: 'reader',
@@ -210,5 +224,5 @@ export function searchResearchCatalog(query: string): SearchHit[] {
     }
   }
 
-  return hits.slice(0, 32);
+  return hits.slice(0, 48);
 }

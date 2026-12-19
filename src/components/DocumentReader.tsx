@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookMarked,
   ChevronLeft,
@@ -6,12 +6,14 @@ import {
   Download,
   ExternalLink,
   FolderGit2,
+  Library,
   List,
   Maximize2,
   Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Search,
   StickyNote,
   Trash2,
   ZoomIn,
@@ -35,7 +37,22 @@ interface DocumentReaderProps {
   onNotify: (msg: string) => void;
 }
 
-const ZOOM_STEPS = [0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.8, 2.2];
+const ZOOM_STEPS = [0.6, 0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.8, 2.2, 2.6];
+
+function getTrackShortCode(domainId: string, trackId: string, fallbackCode: string): string {
+  if (domainId === 'optics') {
+    if (trackId === 'paper1') return 'A1';
+    if (trackId === 'paper2') return 'A2';
+    if (trackId === 'paper3') return 'A3';
+  }
+  return fallbackCode;
+}
+
+function refDocBelongsToGroup(doc: ResearchDocument, groupId: string): boolean {
+  if (groupId === 'all') return true;
+  const groups = doc.refTrackIds && doc.refTrackIds.length > 0 ? doc.refTrackIds : [doc.trackId];
+  return groups.includes(groupId);
+}
 
 export function DocumentReader({
   domain,
@@ -48,6 +65,7 @@ export function DocumentReader({
   onDeletePageNote,
   onNotify,
 }: DocumentReaderProps) {
+  const deskRef = useRef<HTMLElement | null>(null);
   const [loadedPages, setLoadedPages] = useState<number>(activeDoc.pages);
   const [pageInput, setPageInput] = useState<string>(String(page));
   const [zoom, setZoom] = useState<number>(1.0);
@@ -56,7 +74,11 @@ export function DocumentReader({
   const [workshopOpen, setWorkshopOpen] = useState<boolean>(() => Boolean(activeDoc.workshopGuide));
   const [notesOpen, setNotesOpen] = useState<boolean>(false);
   const [noteDraft, setNoteDraft] = useState<string>('');
-  const [railTab, setRailTab] = useState<'docs' | 'toc'>('docs');
+  const [railTab, setRailTab] = useState<'docs' | 'refs' | 'toc'>(() =>
+    activeDoc.category === 'reference' ? 'refs' : 'docs',
+  );
+  const [railRefFilter, setRailRefFilter] = useState<string>('all');
+  const [railRefQuery, setRailRefQuery] = useState<string>('');
   const [actionBusy, setActionBusy] = useState<'download' | 'tab' | null>(null);
 
   useEffect(() => {
@@ -64,7 +86,28 @@ export function DocumentReader({
     const hasGuide = Boolean(activeDoc.workshopGuide);
     setWorkshopOpen(hasGuide);
     setSidebarOpen(!hasGuide);
-  }, [activeDoc.id, activeDoc.pages, activeDoc.workshopGuide]);
+    if (activeDoc.category === 'reference') {
+      setRailTab('refs');
+    } else {
+      setRailTab((prev) => (prev === 'refs' ? 'docs' : prev));
+    }
+  }, [activeDoc.id, activeDoc.pages, activeDoc.workshopGuide, activeDoc.category]);
+
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        setZoom((z) => ZOOM_STEPS.find((s) => s > z + 0.01) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+      } else if (e.deltaY > 0) {
+        setZoom((z) => [...ZOOM_STEPS].reverse().find((s) => s < z - 0.01) ?? ZOOM_STEPS[0]);
+      }
+    };
+    desk.addEventListener('wheel', onWheel, { passive: false });
+    return () => desk.removeEventListener('wheel', onWheel);
+  }, []);
 
   useEffect(() => {
     setPageInput(String(page));
@@ -114,21 +157,60 @@ export function DocumentReader({
     return () => window.removeEventListener('keydown', onKey);
   }, [goPrev, goNext, activeDoc.workshopGuide]);
 
+  const primaryDocs = useMemo(
+    () => domain.documents.filter((d) => d.category !== 'reference'),
+    [domain.documents],
+  );
+
+  const referenceDocs = useMemo(
+    () => domain.documents.filter((d) => d.category === 'reference'),
+    [domain.documents],
+  );
+
   const groupedDocs = useMemo(() => {
     const groups: Array<{ id: string; label: string; docs: ResearchDocument[] }> = [
       {
         id: 'synthesis',
-        label: '总括研究报告',
-        docs: domain.documents.filter((d) => d.trackId === 'synthesis'),
+        label: '总括报告与实验申请',
+        docs: primaryDocs.filter((d) => d.trackId === 'synthesis'),
       },
       ...domain.tracks.map((t) => ({
         id: t.id,
         label: `${t.code} ${t.targetJournal.split('(')[0].trim()}`,
-        docs: domain.documents.filter((d) => d.trackId === t.id),
+        docs: primaryDocs.filter((d) => d.trackId === t.id),
       })),
     ];
     return groups.filter((g) => g.docs.length > 0);
-  }, [domain.documents, domain.tracks]);
+  }, [primaryDocs, domain.tracks]);
+
+  const railRefGroups = useMemo(() => {
+    if (referenceDocs.length === 0) return [];
+    const pills: Array<{ id: string; label: string; count: number }> = [
+      { id: 'all', label: '全部', count: referenceDocs.length },
+      ...domain.tracks
+        .map((t) => {
+          const code = getTrackShortCode(domain.id, t.id, t.code);
+          const count = referenceDocs.filter((d) => refDocBelongsToGroup(d, t.id)).length;
+          return { id: t.id, label: code, count };
+        })
+        .filter((p) => p.count > 0),
+    ];
+    const synCount = referenceDocs.filter((d) => refDocBelongsToGroup(d, 'synthesis')).length;
+    if (synCount > 0) {
+      pills.push({ id: 'synthesis', label: '补充', count: synCount });
+    }
+    return pills;
+  }, [domain.id, domain.tracks, referenceDocs]);
+
+  const filteredRailRefs = useMemo(() => {
+    const q = railRefQuery.trim().toLowerCase();
+    return referenceDocs.filter((doc) => {
+      if (!refDocBelongsToGroup(doc, railRefFilter)) return false;
+      if (!q) return true;
+      const hay = `${doc.refCode ?? ''} ${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.updatedLabel}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [referenceDocs, railRefFilter, railRefQuery]);
 
   const docNotes = useMemo(
     () => pageNotes.filter((n) => n.docId === activeDoc.id).sort((a, b) => a.page - b.page),
@@ -183,7 +265,10 @@ export function DocumentReader({
       {/* Left Navigation Rail: Document Shelf + Section TOC */}
       {sidebarOpen && (
         <aside className="reader-rail" aria-label="文档清单与章节目录">
-          <div className="rail-tabs" role="tablist">
+          <div
+            className={referenceDocs.length > 0 ? 'rail-tabs rail-tabs--three' : 'rail-tabs'}
+            role="tablist"
+          >
             <button
               type="button"
               role="tab"
@@ -191,8 +276,20 @@ export function DocumentReader({
               className={railTab === 'docs' ? 'rail-tab is-active' : 'rail-tab'}
               onClick={() => setRailTab('docs')}
             >
-              文档库 ({domain.documents.length})
+              {referenceDocs.length > 0 ? `主文档 (${primaryDocs.length})` : `文档库 (${primaryDocs.length})`}
             </button>
+            {referenceDocs.length > 0 && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={railTab === 'refs'}
+                className={railTab === 'refs' ? 'rail-tab is-active' : 'rail-tab'}
+                onClick={() => setRailTab('refs')}
+              >
+                <Library size={13} aria-hidden="true" />
+                <span>文献 ({referenceDocs.length})</span>
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -200,7 +297,7 @@ export function DocumentReader({
               className={railTab === 'toc' ? 'rail-tab is-active' : 'rail-tab'}
               onClick={() => setRailTab('toc')}
             >
-              <List size={14} aria-hidden="true" />
+              <List size={13} aria-hidden="true" />
               <span>目录 ({activeDoc.toc.length})</span>
             </button>
           </div>
@@ -234,6 +331,67 @@ export function DocumentReader({
                 </div>
               ))}
             </div>
+          ) : railTab === 'refs' ? (
+            <>
+              <div className="rail-ref-controls">
+                <div className="rail-ref-search">
+                  <Search size={13} aria-hidden="true" />
+                  <label className="visually-hidden" htmlFor="rail-ref-filter-input">
+                    筛选左侧参考文献
+                  </label>
+                  <input
+                    id="rail-ref-filter-input"
+                    type="search"
+                    className="rail-ref-search__input"
+                    placeholder="筛编号 / 作者 / 题名…"
+                    value={railRefQuery}
+                    onChange={(e) => setRailRefQuery(e.target.value)}
+                  />
+                </div>
+                <div className="rail-ref-pills" role="group" aria-label="按论文方向筛选参考文献">
+                  {railRefGroups.map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      className={
+                        railRefFilter === pill.id ? 'rail-ref-pill is-active' : 'rail-ref-pill'
+                      }
+                      onClick={() => setRailRefFilter(pill.id)}
+                    >
+                      {pill.label} ({pill.count})
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rail-scroll">
+                {filteredRailRefs.length === 0 ? (
+                  <p className="rail-empty">当前筛选条件下无匹配文献。</p>
+                ) : (
+                  <div className="rail-group__items">
+                    {filteredRailRefs.map((doc) => {
+                      const active = doc.id === activeDoc.id;
+                      return (
+                        <button
+                          key={doc.id}
+                          type="button"
+                          className={active ? 'rail-doc is-active' : 'rail-doc'}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => onSelectDoc(doc.id)}
+                        >
+                          <span className="rail-doc__title">{doc.shortLabel}</span>
+                          <span className="rail-doc__meta">
+                            <span className="lang-pill">{doc.language}</span>
+                            <span className="num">{doc.pages}p</span>
+                            <span className="num">{doc.sizeMb.toFixed(1)}M</span>
+                            <span className="rail-doc__group">{doc.updatedLabel}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
           ) : (
             <div className="rail-scroll">
               <div className="rail-toc-head">
@@ -271,7 +429,7 @@ export function DocumentReader({
       )}
 
       {/* Main Reading Desk */}
-      <section className="reader-desk" aria-label="PDF 阅读区">
+      <section ref={deskRef} className="reader-desk" aria-label="PDF 阅读区">
         {/* Document Header & Abstract Bar */}
         <header className="reader-header">
           <div className="reader-header__left">
@@ -289,6 +447,12 @@ export function DocumentReader({
               )}
             </button>
             <div className="reader-header__titles">
+              {activeDoc.category === 'reference' && (
+                <div className="tag-row reader-header__tags">
+                  <span className="code-stamp code-stamp--sm">参考文献直读</span>
+                  <span className="status-tag status-tag--gold">{activeDoc.updatedLabel}</span>
+                </div>
+              )}
               <h1 className="reader-header__h1">{activeDoc.title}</h1>
               <p className="reader-header__sub">{activeDoc.subtitle}</p>
             </div>

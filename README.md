@@ -8,11 +8,12 @@ Live site: https://charlie1552818.github.io/research-studio/
 
 ### `OPT-01` 衍射光学与精密干涉测量
 - 私有原始归档库：[`charlie1552818/optics-diffraction-archive`](https://github.com/charlie1552818/optics-diffraction-archive)（1,516 个文件，646.87 MB，含源码、数据、TeX 工程与 65 篇本地文献）
-- 内置 9 份可随时在线翻阅的 PDF 文档（共 239 页）：
-  - 总括研究报告完整合册（78 页）与精简版预览（26 页）
-  - **Paper 1 (EJP)**：英文投稿稿件（10 页）+ 中文完整报告（25 页）
-  - **Paper 2 (JOSA A)**：英文投稿主文（13 页）+ 英文补充材料（11 页）+ 中文完整报告（42 页）
-  - **Paper 3 (MST)**：英文投稿稿件（15 页）+ 中文同步报告（19 页）
+- 内置 10 份主研究 PDF 文档（共 240 页）+ 65 篇按 A1 / A2 / A3 / 总括补充 分组的在线直读加密参考文献 PDF：
+  - 总括研究报告完整合册（78 页）、精简版预览（26 页）与增补实验申请（1 页）
+  - **Paper 1 / A1 (EJP)**：英文投稿稿件（10 页）+ 中文完整报告（25 页）+ 15 篇在线直读参考文献
+  - **Paper 2 / A2 (JOSA A)**：英文投稿主文（13 页）+ 英文补充材料（11 页）+ 中文完整报告（42 页）+ 32 篇在线直读参考文献
+  - **Paper 3 / A3 (MST)**：英文投稿稿件（15 页）+ 中文同步报告（19 页）+ 27 篇在线直读参考文献
+  - **总括补充文献**：其余 8 篇归档 PDF 全量加密直读（去重后共 65 篇）
 
 ### `CTL-02` 卫星容错轨道控制与饱和感知强化学习
 - 私有原始归档库：[`charlie1552818/satellite-ftc-rl-archive`](https://github.com/charlie1552818/satellite-ftc-rl-archive)（308 个文件，152.42 MB，含 Simulink/MATLAB、R 统计绘图、TeX 工程与 51 篇本地文献）

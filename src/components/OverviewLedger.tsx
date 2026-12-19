@@ -10,6 +10,8 @@ import {
   FolderGit2,
   GitBranch,
   Layers,
+  Library,
+  Search,
   Square,
   StickyNote,
 } from 'lucide-react';
@@ -33,13 +35,32 @@ function docCategoryLabel(cat: ResearchDocument['category']): string {
   switch (cat) {
     case 'synthesis':
       return '总括报告';
+    case 'proposal-cn':
+      return '实验申请';
     case 'manuscript-en':
       return '英文投稿稿';
     case 'supplement-en':
       return '英文补充材料';
     case 'report-cn':
       return '中文专题报告';
+    case 'reference':
+      return '参考文献';
   }
+}
+
+function getRefGroupCode(domainId: string, trackId: string, fallbackCode: string): string {
+  if (domainId === 'optics') {
+    if (trackId === 'paper1') return 'A1';
+    if (trackId === 'paper2') return 'A2';
+    if (trackId === 'paper3') return 'A3';
+  }
+  return fallbackCode;
+}
+
+function docMatchesRefGroup(doc: ResearchDocument, groupId: string): boolean {
+  if (groupId === 'all') return true;
+  const groups = doc.refTrackIds && doc.refTrackIds.length > 0 ? doc.refTrackIds : [doc.trackId];
+  return groups.includes(groupId);
 }
 
 export function OverviewLedger({
@@ -55,11 +76,80 @@ export function OverviewLedger({
 }: OverviewLedgerProps) {
   const [milestoneFilter, setMilestoneFilter] = useState<string>('all');
   const [editingMemoTrackId, setEditingMemoTrackId] = useState<string | null>(null);
+  const [refGroupFilter, setRefGroupFilter] = useState<string>(
+    () => domain.tracks[0]?.id ?? 'all',
+  );
+  const [refSearchQuery, setRefSearchQuery] = useState<string>('');
 
-  const totalPages = useMemo(
-    () => domain.documents.reduce((acc, doc) => acc + doc.pages, 0),
+  const primaryDocs = useMemo(
+    () => domain.documents.filter((d) => d.category !== 'reference'),
     [domain.documents],
   );
+
+  const referenceDocs = useMemo(
+    () => domain.documents.filter((d) => d.category === 'reference'),
+    [domain.documents],
+  );
+
+  const totalPages = useMemo(
+    () => primaryDocs.reduce((acc, doc) => acc + doc.pages, 0),
+    [primaryDocs],
+  );
+
+  const refGroupTabs = useMemo(() => {
+    if (referenceDocs.length === 0) return [];
+    const trackTabs = domain.tracks
+      .map((t) => {
+        const code = getRefGroupCode(domain.id, t.id, t.code);
+        const count = referenceDocs.filter((d) => docMatchesRefGroup(d, t.id)).length;
+        const shortJournal = t.targetJournal.split('(')[0].trim();
+        return {
+          id: t.id,
+          code,
+          label: `${code} · ${shortJournal} (${count})`,
+          count,
+        };
+      })
+      .filter((t) => t.count > 0);
+    const synthesisOnlyCount = referenceDocs.filter((d) =>
+      docMatchesRefGroup(d, 'synthesis'),
+    ).length;
+    const tabs = [...trackTabs];
+    if (synthesisOnlyCount > 0) {
+      tabs.push({
+        id: 'synthesis',
+        code: '补充',
+        label: `总括补充文献 (${synthesisOnlyCount})`,
+        count: synthesisOnlyCount,
+      });
+    }
+    tabs.push({
+      id: 'all',
+      code: '全部',
+      label: `全部文献 (${referenceDocs.length})`,
+      count: referenceDocs.length,
+    });
+    return tabs;
+  }, [domain.id, domain.tracks, referenceDocs]);
+
+  const filteredRefDocs = useMemo(() => {
+    const q = refSearchQuery.trim().toLowerCase();
+    return referenceDocs.filter((doc) => {
+      if (!docMatchesRefGroup(doc, refGroupFilter)) return false;
+      if (!q) return true;
+      const hay = `${doc.refCode ?? ''} ${doc.title} ${doc.subtitle} ${doc.shortLabel} ${doc.updatedLabel}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [referenceDocs, refGroupFilter, refSearchQuery]);
+
+  const handleJumpTrackRefs = (trackId: string) => {
+    setRefGroupFilter(trackId);
+    setRefSearchQuery('');
+    document.getElementById('reference-library')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
 
   const primarySynthesisId = domain.synthesisDocIds[0] ?? domain.documents[0]?.id ?? '';
   const primaryWorkshopDoc = useMemo(
@@ -173,7 +263,11 @@ export function OverviewLedger({
           </div>
           <div className="stat-cell">
             <dt>可在线阅读文档</dt>
-            <dd className="num">{domain.documents.length} 份 PDF</dd>
+            <dd className="num">
+              {referenceDocs.length > 0
+                ? `${primaryDocs.length} 份主文档 + ${referenceDocs.length} 篇文献`
+                : `${primaryDocs.length} 份 PDF`}
+            </dd>
           </div>
           <div className="stat-cell">
             <dt>报告与稿件总页数</dt>
@@ -311,6 +405,10 @@ export function OverviewLedger({
             const trackDocs = track.primaryDocIds
               .map((id) => domain.documents.find((d) => d.id === id))
               .filter((d): d is ResearchDocument => Boolean(d));
+            const trackRefCount = referenceDocs.filter((d) =>
+              docMatchesRefGroup(d, track.id),
+            ).length;
+            const trackRefCode = getRefGroupCode(domain.id, track.id, track.code);
             const memo = userState.trackMemos[track.id] ?? '';
             const isEditingMemo = editingMemoTrackId === track.id;
 
@@ -365,6 +463,18 @@ export function OverviewLedger({
                       <FolderGit2 size={14} aria-hidden="true" />
                       <span>投稿目录</span>
                     </a>
+                    {trackRefCount > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn--quiet btn--sm"
+                        onClick={() => handleJumpTrackRefs(track.id)}
+                      >
+                        <Library size={14} aria-hidden="true" />
+                        <span>
+                          {trackRefCode} 参考文献 ({trackRefCount})
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -450,6 +560,166 @@ export function OverviewLedger({
           })}
         </div>
       </section>
+
+      {/* Inline Encrypted Reference Library (Grouped by A1 / A2 / A3 / Synthesis) */}
+      {referenceDocs.length > 0 && (
+        <section
+          id="reference-library"
+          className="panel"
+          aria-labelledby="reference-library-heading"
+        >
+          <div className="section-bar section-bar--compact">
+            <div>
+              <h2 id="reference-library-heading">
+                参考文献在线直读库（按 A1 / A2 / A3 分组，共 {referenceDocs.length} 篇）
+              </h2>
+              <p className="section-bar__sub">
+                全部本地文献 PDF 已通过 AES-256-GCM 加密托管；点击任意文献标题或“在线阅读”直接进入内置高清画布阅读器渲染、翻页、放大缩小与页码批注。
+              </p>
+            </div>
+            <div className="ref-search-box">
+              <Search size={14} aria-hidden="true" />
+              <label className="visually-hidden" htmlFor="overview-ref-search">
+                筛选当前分组参考文献
+              </label>
+              <input
+                id="overview-ref-search"
+                type="search"
+                className="ref-search-input"
+                placeholder="按编号 [01]、作者、年份或关键词筛选…"
+                value={refSearchQuery}
+                onChange={(e) => setRefSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="filter-strip" role="tablist" aria-label="按论文方向分组查看参考文献">
+            {refGroupTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={refGroupFilter === tab.id}
+                className={refGroupFilter === tab.id ? 'filter-tab is-active' : 'filter-tab'}
+                onClick={() => setRefGroupFilter(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="doc-shelf-table-wrap ref-table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th scope="col">文献编号、题名与完整著录</th>
+                  <th scope="col">所属分组</th>
+                  <th scope="col" className="num">
+                    页数
+                  </th>
+                  <th scope="col" className="num">
+                    体积
+                  </th>
+                  <th scope="col">在线直读</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRefDocs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="ref-empty-cell">
+                      <div className="ref-empty-inner">
+                        <span>当前分组下未匹配到相关文献。</span>
+                        {refGroupFilter !== 'all' && (
+                          <button
+                            type="button"
+                            className="btn btn--quiet btn--sm"
+                            onClick={() => setRefGroupFilter('all')}
+                          >
+                            在全部 {referenceDocs.length} 篇中搜索
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRefDocs.map((doc) => {
+                    const resumePage = userState.lastPageByDoc[doc.id];
+                    const docGroups =
+                      doc.refTrackIds && doc.refTrackIds.length > 0
+                        ? doc.refTrackIds
+                        : [doc.trackId];
+                    return (
+                      <tr key={doc.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="ref-title-btn"
+                            onClick={() => onOpenDoc(doc.id, resumePage || 1)}
+                          >
+                            {doc.title}
+                          </button>
+                          <div className="doc-cell-sub">{doc.subtitle}</div>
+                        </td>
+                        <td>
+                          <div className="ref-track-badges">
+                            {docGroups.map((gid) => {
+                              const matchedTrack = domain.tracks.find((t) => t.id === gid);
+                              const badgeText =
+                                gid === 'synthesis'
+                                  ? '总括补充'
+                                  : matchedTrack
+                                    ? getRefGroupCode(domain.id, matchedTrack.id, matchedTrack.code)
+                                    : gid.toUpperCase();
+                              return (
+                                <span
+                                  key={gid}
+                                  className={
+                                    gid === 'synthesis'
+                                      ? 'status-tag status-tag--neutral'
+                                      : 'code-stamp code-stamp--sm'
+                                  }
+                                >
+                                  {badgeText}
+                                </span>
+                              );
+                            })}
+                            <span className="lang-pill">{doc.language}</span>
+                          </div>
+                        </td>
+                        <td className="num">{doc.pages} 页</td>
+                        <td className="num">{doc.sizeMb.toFixed(2)} MB</td>
+                        <td>
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="btn btn--primary btn--sm"
+                              onClick={() => onOpenDoc(doc.id, resumePage || 1)}
+                            >
+                              <BookOpen size={14} aria-hidden="true" />
+                              <span>
+                                {resumePage && resumePage > 1 ? `续读 p.${resumePage}` : '在线阅读'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--quiet btn--sm"
+                              onClick={() => onOpenDocNewTab(doc)}
+                              title="本地解密并在新标签页打开 PDF 原件"
+                            >
+                              <ExternalLink size={14} aria-hidden="true" />
+                              <span>新标签</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Bottom Split: Shared Apparatus + Interactive Milestones */}
       <div className="two-col-grid">

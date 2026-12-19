@@ -14,7 +14,9 @@ const outRoot = path.join(rootDir, 'public', 'docs-enc');
 const vaultMetaPath = path.join(outRoot, 'vault.json');
 const authCheckPath = path.join(outRoot, 'auth-check.enc');
 
-const password = process.env.RESEARCH_STUDIO_PASS || process.argv[2] || '';
+const forceAll = process.argv.includes('--force');
+const cliPassword = process.argv.slice(2).find((a) => !a.startsWith('--')) || '';
+const password = process.env.RESEARCH_STUDIO_PASS || cliPassword;
 if (!password) {
   console.error(
     'Missing password. Run with: RESEARCH_STUDIO_PASS="<password>" npm run encrypt:docs',
@@ -49,6 +51,25 @@ const derivedKey = crypto.pbkdf2Sync(
   'sha256',
 );
 
+// Guard: if auth-check.enc already exists, verify password matches before modifying vault
+if (fs.existsSync(authCheckPath) && !forceAll) {
+  const existingAuth = fs.readFileSync(authCheckPath);
+  if (existingAuth.length >= 4 + 4 + SALT_LEN + IV_LEN + 16) {
+    const existingIv = existingAuth.subarray(8 + SALT_LEN, 8 + SALT_LEN + IV_LEN);
+    const existingCt = existingAuth.subarray(8 + SALT_LEN + IV_LEN, existingAuth.length - 16);
+    const existingTag = existingAuth.subarray(existingAuth.length - 16);
+    try {
+      const dec = crypto.createDecipheriv('aes-256-gcm', derivedKey, existingIv);
+      dec.setAuthTag(existingTag);
+      const checkJson = JSON.parse(Buffer.concat([dec.update(existingCt), dec.final()]).toString('utf8'));
+      if (!checkJson.ok) throw new Error('Invalid sentinel payload');
+    } catch {
+      console.error('Password mismatch against existing auth-check.enc. Aborting to protect existing encrypted docs.');
+      process.exit(1);
+    }
+  }
+}
+
 function encryptBuffer(plainBuf) {
   const iv = crypto.randomBytes(IV_LEN);
   const cipher = crypto.createCipheriv('aes-256-gcm', derivedKey, iv);
@@ -81,12 +102,14 @@ if (pdfFiles.length === 0) {
   process.exit(1);
 }
 
-// Write auth sentinel (verifies password in browser without storing password or hash)
-const sentinelPayload = Buffer.from(
-  JSON.stringify({ ok: true, studio: 'research-studio', version: 1 }),
-  'utf8',
-);
-fs.writeFileSync(authCheckPath, encryptBuffer(sentinelPayload));
+// Write auth sentinel only if missing or --force (keeps existing verified sentinel stable)
+if (!fs.existsSync(authCheckPath) || forceAll) {
+  const sentinelPayload = Buffer.from(
+    JSON.stringify({ ok: true, studio: 'research-studio', version: 1 }),
+    'utf8',
+  );
+  fs.writeFileSync(authCheckPath, encryptBuffer(sentinelPayload));
+}
 
 // Write non-secret vault metadata (iterations + salt only; safe to publish)
 fs.writeFileSync(
@@ -106,14 +129,26 @@ fs.writeFileSync(
 );
 
 let totalBytes = 0;
+let encryptedCount = 0;
+let skippedCount = 0;
 for (const srcFile of pdfFiles) {
   const rel = path.relative(sourceRoot, srcFile);
   const dstFile = path.join(outRoot, `${rel}.enc`);
   fs.mkdirSync(path.dirname(dstFile), { recursive: true });
+  if (!forceAll && fs.existsSync(dstFile)) {
+    const srcStat = fs.statSync(srcFile);
+    const dstStat = fs.statSync(dstFile);
+    if (dstStat.size > 4 + 4 + SALT_LEN + IV_LEN + 16 && dstStat.mtimeMs >= srcStat.mtimeMs) {
+      totalBytes += dstStat.size;
+      skippedCount += 1;
+      continue;
+    }
+  }
   const plain = fs.readFileSync(srcFile);
   const enc = encryptBuffer(plain);
   fs.writeFileSync(dstFile, enc);
   totalBytes += enc.length;
+  encryptedCount += 1;
   console.log(
     `Encrypted: ${rel.replace(/\\/g, '/')} -> ${path
       .relative(rootDir, dstFile)
@@ -122,5 +157,5 @@ for (const srcFile of pdfFiles) {
 }
 
 console.log(
-  `\nVault encryption complete: ${pdfFiles.length} PDF(s), ${(totalBytes / (1024 * 1024)).toFixed(2)} MB total.`,
+  `\nVault encryption complete: ${pdfFiles.length} total PDF(s) (${encryptedCount} newly encrypted, ${skippedCount} unchanged), ${(totalBytes / (1024 * 1024)).toFixed(2)} MB total.`,
 );

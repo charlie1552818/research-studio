@@ -38,6 +38,11 @@ function categoryLabel(cat: ArchiveDirectoryEntry['category']): string {
 export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
   const [catFilter, setCatFilter] = useState<'all' | ArchiveDirectoryEntry['category']>('all');
 
+  const referenceDocs = useMemo(
+    () => domain.documents.filter((d) => d.category === 'reference'),
+    [domain.documents],
+  );
+
   const filteredEntries = useMemo(() => {
     if (catFilter === 'all') return domain.archiveEntries;
     return domain.archiveEntries.filter((e) => e.category === catFilter);
@@ -145,6 +150,9 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
                 const href = isFile
                   ? buildArchiveBlobUrl(domain.archiveRepoUrl, entry.path)
                   : buildArchiveTreeUrl(domain.archiveRepoUrl, entry.path);
+                const linkedDoc = domain.documents.find((d) => d.archivePath === entry.path);
+                const canInlineReadRefs =
+                  entry.category === 'reference' && referenceDocs.length > 0;
                 return (
                   <tr key={entry.path}>
                     <td>
@@ -169,15 +177,37 @@ export function ArtifactsView({ domain, onOpenDoc }: ArtifactsViewProps) {
                     <td className="num">{entry.countSummary}</td>
                     <td>{entry.description}</td>
                     <td>
-                      <a
-                        className="btn btn--secondary btn--sm"
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <span>GitHub</span>
-                        <ExternalLink size={13} aria-hidden="true" />
-                      </a>
+                      <div className="row-actions">
+                        {canInlineReadRefs && (
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            onClick={() => onOpenDoc(referenceDocs[0].id, 1)}
+                          >
+                            <BookOpen size={13} aria-hidden="true" />
+                            <span>在线直读 ({referenceDocs.length})</span>
+                          </button>
+                        )}
+                        {!canInlineReadRefs && linkedDoc && (
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            onClick={() => onOpenDoc(linkedDoc.id, 1)}
+                          >
+                            <BookOpen size={13} aria-hidden="true" />
+                            <span>在线阅读</span>
+                          </button>
+                        )}
+                        <a
+                          className="btn btn--secondary btn--sm"
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <span>GitHub</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      </div>
                     </td>
                   </tr>
                 );
